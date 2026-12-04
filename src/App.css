@@ -85,3 +85,31 @@
   margin: 0;
   font-size: 15px;
 }
+.count {
+  margin: -12px 0 0;
+  font-size: 14px;
+  color: #9d9a92;
+}
+.done summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: #c9c6be;
+}
+.done ul {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  max-height: 200px;
+  overflow: auto;
+}
+.done li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 14px;
+}
+.panel .done li button {
+  padding: 4px 10px;
+  font-size: 12px;
+}

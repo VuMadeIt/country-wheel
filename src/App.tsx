@@ -8,6 +8,7 @@ import { REVEAL_FLAG_W } from './wheel/reveal'
 import { TIMING, planSpin, type SpinPlan } from './wheel/spin'
 import { buildCues, loadSounds, renderAudio, scheduleCues } from './audio/sfx'
 import { exportMp4 } from './export/video'
+import { loadDone, saveDone } from './state/done'
 
 const BACKGROUNDS = [
   { id: 'magenta', label: 'Magenta key', color: '#ff00ff' },
@@ -30,16 +31,26 @@ export default function App() {
   const frameRef = useRef(0)
   const audioRef = useRef<AudioContext | null>(null)
   const stopAudioRef = useRef<(() => void) | null>(null)
+  const [done, setDone] = useState<string[]>(loadDone)
 
-  const codes = useMemo(() => COUNTRIES.map((c) => c.code), [])
+  const allCodes = useMemo(() => COUNTRIES.map((c) => c.code), [])
+  const codes = useMemo(() => allCodes.filter((c) => !done.includes(c)), [allCodes, done])
+  const available = COUNTRIES.filter((c) => !done.includes(c.code))
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
   const scene = useMemo(() => (stickers ? { codes, stickers, background } : null), [codes, stickers, background])
-  const targetCode = COUNTRIES.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
+  const targetCode = available.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
 
   useEffect(() => {
-    loadStickers(codes, FLAG_W).then(setStickers)
+    loadStickers(allCodes, FLAG_W).then(setStickers)
     loadSounds().catch(() => setError('Could not load sound effects'))
-  }, [codes])
+  }, [allCodes])
+
+  function updateDone(next: string[]) {
+    saveDone(next)
+    setDone(next)
+    setPlan(null)
+    setBig(undefined)
+  }
 
   // Idle: show the opening frame of the next spin.
   const idlePlan = useMemo(() => planSpin(codes, { targetCode: null, nearMiss: false, seed: 7 }), [codes])
@@ -129,6 +140,9 @@ export default function App() {
       </div>
       <aside className="panel">
         <h1>Country Wheel</h1>
+        <p className="count">
+          {codes.length} left · {done.length} done
+        </p>
         <label>
           Land on
           <input
@@ -138,12 +152,18 @@ export default function App() {
             onChange={(e) => setTargetName(e.target.value)}
           />
           <datalist id="country-names">
-            {COUNTRIES.map((c) => (
+            {available.map((c) => (
               <option key={c.code} value={c.name} />
             ))}
           </datalist>
         </label>
-        {targetName && !targetCode && <p className="hint">No country called "{targetName}"</p>}
+        {targetName && !targetCode && (
+          <p className="hint">
+            {done.some((c) => COUNTRIES.find((x) => x.code === c)?.name.toLowerCase() === targetName.trim().toLowerCase())
+              ? `${targetName} is already done`
+              : `No country called "${targetName}"`}
+          </p>
+        )}
         <label className="row">
           <input type="checkbox" checked={nearMiss} onChange={(e) => setNearMiss(e.target.checked)} />
           Near miss (only just creeps in)
@@ -162,7 +182,7 @@ export default function App() {
           <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
           Sound in preview
         </label>
-        <button className="primary" disabled={!scene || spinning || exportProgress !== null} onClick={spin}>
+        <button className="primary" disabled={!scene || spinning || exportProgress !== null || codes.length === 0} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
         <button disabled={!scene || spinning || exportProgress !== null} onClick={exportVideo}>
@@ -173,6 +193,23 @@ export default function App() {
               : 'Export 6s MP4'}
         </button>
         {landed && !spinning && <p className="result">Landed on {landed.name}</p>}
+        {landed && !spinning && exportProgress === null && !done.includes(landed.code) && (
+          <button onClick={() => updateDone([...done, landed.code])}>Mark {landed.name} done (removes it)</button>
+        )}
+        {done.length > 0 && (
+          <details className="done">
+            <summary>Done countries</summary>
+            <ul>
+              {done.map((code) => (
+                <li key={code}>
+                  {COUNTRIES.find((c) => c.code === code)?.name ?? code}
+                  <button onClick={() => updateDone(done.filter((c) => c !== code))}>Put back</button>
+                </li>
+              ))}
+            </ul>
+            <button onClick={() => confirm('Put every country back on the wheel?') && updateDone([])}>Reset all</button>
+          </details>
+        )}
         {error && <p className="hint">{error}</p>}
       </aside>
     </main>
