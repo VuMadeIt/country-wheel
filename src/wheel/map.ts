@@ -149,8 +149,12 @@ export function drawMapReveal(ctx: Ctx, plan: SpinPlan, art: RevealArt, t: numbe
   }
   const e = easeInOutCubic(clamp01((p - 0.1) / 0.75))
   const scale = Math.exp(lerp(Math.log(WORLD_VIEW.scale), Math.log(near.scale), e))
-  const cx = lerp(WORLD_VIEW.x, near.x, e)
-  const cy = lerp(WORLD_VIEW.y, near.y, e)
+  // Glide the country's on-screen position to FOCUS, so it never leaves the
+  // frame while the zoom outpaces the pan.
+  const sx = lerp((near.x - WORLD_VIEW.x) * WORLD_VIEW.scale, 0, e)
+  const sy = lerp((near.y - WORLD_VIEW.y) * WORLD_VIEW.scale, 0, e)
+  const cx = near.x - sx / scale
+  const cy = near.y - sy / scale
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.fillStyle = OCEAN
