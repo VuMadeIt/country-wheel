@@ -6,12 +6,13 @@ import { drawSpinFrame } from './wheel/frame'
 import { FLAG_W, FRAME_H, FRAME_W } from './wheel/layout'
 import { REVEAL_FLAG_W } from './wheel/reveal'
 import { TIMING, planSpin, type SpinPlan } from './wheel/spin'
+import { buildCues, loadSounds, renderAudio, scheduleCues } from './audio/sfx'
+import { exportMp4 } from './export/video'
 
 const BACKGROUNDS = [
   { id: 'magenta', label: 'Magenta key', color: '#ff00ff' },
   { id: 'green', label: 'Green key', color: '#00b140' },
   { id: 'black', label: 'Black', color: '#000000' },
-  { id: 'none', label: 'Transparent', color: null },
 ] as const
 
 export default function App() {
@@ -23,7 +24,12 @@ export default function App() {
   const [plan, setPlan] = useState<SpinPlan | null>(null)
   const [big, setBig] = useState<Sticker>()
   const [spinning, setSpinning] = useState(false)
+  const [sound, setSound] = useState(true)
+  const [exportProgress, setExportProgress] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const frameRef = useRef(0)
+  const audioRef = useRef<AudioContext | null>(null)
+  const stopAudioRef = useRef<(() => void) | null>(null)
 
   const codes = useMemo(() => COUNTRIES.map((c) => c.code), [])
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
@@ -32,6 +38,7 @@ export default function App() {
 
   useEffect(() => {
     loadStickers(codes, FLAG_W).then(setStickers)
+    loadSounds().catch(() => setError('Could not load sound effects'))
   }, [codes])
 
   // Idle: show the opening frame of the next spin.
@@ -43,23 +50,73 @@ export default function App() {
     else drawSpinFrame(ctx, scene, idlePlan, undefined, 0)
   }, [scene, plan, big, spinning, idlePlan])
 
-  async function spin() {
-    if (!scene) return
+  async function prepare() {
     const next = planSpin(codes, { targetCode, nearMiss })
     const bigSticker = makeSticker(await loadFlag(codes[next.target]), REVEAL_FLAG_W)
     setPlan(next)
     setBig(bigSticker)
+    return { next, bigSticker }
+  }
+
+  function cuesFor(p: SpinPlan) {
+    return buildCues(p, COUNTRIES.find((c) => c.code === p.codes[p.target])!.region)
+  }
+
+  async function spin() {
+    if (!scene) return
+    setError(null)
+    const { next, bigSticker } = await prepare()
     setSpinning(true)
+    stopAudioRef.current?.()
+    stopAudioRef.current = null
+    let t0 = performance.now()
+    if (sound) {
+      const audio = (audioRef.current ??= new AudioContext())
+      await audio.resume()
+      const bank = await loadSounds()
+      const startAt = audio.currentTime + 0.05
+      stopAudioRef.current = scheduleCues(audio, bank, cuesFor(next), startAt)
+      t0 = performance.now() + 50
+    }
     const ctx = canvasRef.current!.getContext('2d')!
-    const t0 = performance.now()
     const tick = (now: number) => {
-      const t = Math.min(TIMING.duration, (now - t0) / 1000)
+      const t = Math.min(TIMING.duration, Math.max(0, (now - t0) / 1000))
       drawSpinFrame(ctx, scene, next, bigSticker, t)
       if (t < TIMING.duration) frameRef.current = requestAnimationFrame(tick)
       else setSpinning(false)
     }
     cancelAnimationFrame(frameRef.current)
     frameRef.current = requestAnimationFrame(tick)
+  }
+
+  async function exportVideo() {
+    if (!scene) return
+    setError(null)
+    setExportProgress(0)
+    try {
+      // Export replays the last spin you previewed; spin first to change it.
+      const current = plan && big ? { next: plan, bigSticker: big } : await prepare()
+      const audio = await renderAudio(await loadSounds(), cuesFor(current.next), TIMING.duration)
+      const blob = await exportMp4({
+        width: FRAME_W,
+        height: FRAME_H,
+        duration: TIMING.duration,
+        audio,
+        drawFrame: (ctx, t) =>
+          drawSpinFrame(ctx as unknown as CanvasRenderingContext2D, scene, current.next, current.bigSticker, t),
+        onProgress: setExportProgress,
+      })
+      const name = COUNTRIES.find((c) => c.code === current.next.codes[current.next.target])!.name
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `wheel-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setExportProgress(null)
+    }
   }
 
   const landed = plan ? COUNTRIES.find((c) => c.code === plan.codes[plan.target]) : null
@@ -101,10 +158,22 @@ export default function App() {
             ))}
           </select>
         </label>
-        <button className="primary" disabled={!scene || spinning} onClick={spin}>
+        <label className="row">
+          <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
+          Sound in preview
+        </label>
+        <button className="primary" disabled={!scene || spinning || exportProgress !== null} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
+        <button disabled={!scene || spinning || exportProgress !== null} onClick={exportVideo}>
+          {exportProgress !== null
+            ? `Exporting… ${Math.round(exportProgress * 100)}%`
+            : plan
+              ? 'Export this spin (6s MP4)'
+              : 'Export 6s MP4'}
+        </button>
         {landed && !spinning && <p className="result">Landed on {landed.name}</p>}
+        {error && <p className="hint">{error}</p>}
       </aside>
     </main>
   )
