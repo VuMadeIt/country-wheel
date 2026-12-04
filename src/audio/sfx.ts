@@ -1,6 +1,6 @@
-import { TIMING, tickTimes, type SpinPlan } from '../wheel/spin'
+import { tickTimes, type SpinPlan } from '../wheel/spin'
 
-const NAMES = ['tick', 'whoosh'] as const
+const NAMES = ['tick'] as const
 type SoundName = (typeof NAMES)[number]
 export type SoundBank = Map<SoundName, AudioBuffer>
 
@@ -31,13 +31,9 @@ export function loadSounds(): Promise<SoundBank> {
   return bankPromise
 }
 
-// Only the spin makes noise: a whoosh as it lets go, then a tick per peg.
+// Only the spin makes noise: a tick per peg.
 export function buildCues(plan: SpinPlan): Cue[] {
-  const cues: Cue[] = [{ name: 'whoosh', at: TIMING.windup - 0.06, gain: 0.8 }]
-  tickTimes(plan, 0.045).forEach((at, i) => {
-    cues.push({ name: 'tick', at, gain: 0.55, rate: 0.94 + ((i * 7919) % 13) / 100 })
-  })
-  return cues
+  return tickTimes(plan, 0.045).map((at, i) => ({ name: 'tick', at, gain: 0.55, rate: 0.94 + ((i * 7919) % 13) / 100 }))
 }
 
 export function scheduleCues(ctx: BaseAudioContext, bank: SoundBank, cues: Cue[], startAt: number) {
