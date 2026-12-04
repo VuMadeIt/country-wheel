@@ -26,4 +26,3 @@ export function sliceTones(n: number): number[] {
   }
   return out
 }
-export const INK = '#1d1d22'

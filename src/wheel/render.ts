@@ -46,17 +46,10 @@ function tonesFor(n: number) {
   return c
 }
 
-export interface WheelFocus {
-  index: number
-  // 0..1, how much the other slices are darkened.
-  dim: number
-}
-
 export function drawWheel(
   ctx: CanvasRenderingContext2D,
   scene: WheelScene,
   pose: WheelPose,
-  focus?: WheelFocus,
 ) {
   const { codes, stickers } = scene
   const n = codes.length
@@ -110,16 +103,6 @@ export function drawWheel(
     ctx.restore()
   }
 
-  if (focus && focus.dim > 0) {
-    ctx.beginPath()
-    ctx.arc(0, 0, WHEEL_R + rimW, 0, Math.PI * 2)
-    ctx.moveTo(0, 0)
-    ctx.arc(0, 0, WHEEL_R + rimW, top + (focus.index + 1) * step, top + focus.index * step, true)
-    ctx.closePath()
-    ctx.fillStyle = `rgba(12, 12, 20, ${0.5 * focus.dim})`
-    ctx.fill('evenodd')
-  }
-
   // Hub: a cardboard button on a white sticker backing.
   ctx.rotate(-pose.angle)
   ctx.beginPath()
@@ -169,16 +152,5 @@ export function clearFrame(ctx: CanvasRenderingContext2D, background: string | n
     ctx.fillRect(0, 0, FRAME_W, FRAME_H)
   } else {
     ctx.clearRect(0, 0, FRAME_W, FRAME_H)
-  }
-}
-
-export function flagScreenPosition(scene: WheelScene, pose: WheelPose, index: number) {
-  const cam = cameraAt(pose.zoom)
-  const a = ((index + 0.5) * Math.PI * 2) / scene.codes.length + pose.angle
-  return {
-    x: cam.cx + Math.sin(a) * FLAG_R * cam.scale,
-    y: cam.cy - Math.cos(a) * FLAG_R * cam.scale,
-    rotation: a,
-    scale: cam.scale,
   }
 }

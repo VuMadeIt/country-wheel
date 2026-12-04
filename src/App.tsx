@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { COUNTRIES } from './data/countries'
-import { loadFlag, loadStickers, makeSticker, type Sticker } from './wheel/flags'
+import { flagColor, loadFlag, loadStickers, makeFlag, type Sticker } from './wheel/flags'
 import { drawSpinFrame } from './wheel/frame'
 import { FLAG_W, FRAME_H, FRAME_W } from './wheel/layout'
-import { REVEAL_FLAG_W } from './wheel/reveal'
+import { REVEAL_FLAG_W, loadNameFont, loadWorld, mapColor, type RevealArt } from './wheel/map'
 import { TIMING, planSpin, type SpinPlan } from './wheel/spin'
 import { buildCues, loadSounds, renderAudio, scheduleCues } from './audio/sfx'
 import { exportMp4 } from './export/video'
@@ -23,7 +23,7 @@ export default function App() {
   const [nearMiss, setNearMiss] = useState(false)
   const [bgId, setBgId] = useState<(typeof BACKGROUNDS)[number]['id']>('magenta')
   const [plan, setPlan] = useState<SpinPlan | null>(null)
-  const [big, setBig] = useState<Sticker>()
+  const [art, setArt] = useState<RevealArt>()
   const [spinning, setSpinning] = useState(false)
   const [sound, setSound] = useState(true)
   const [exportProgress, setExportProgress] = useState<number | null>(null)
@@ -44,6 +44,7 @@ export default function App() {
   useEffect(() => {
     loadStickers(allCodes, FLAG_W).then(setStickers)
     loadSounds().catch(() => setError('Could not load sound effects'))
+    loadWorld().catch(() => setError('Could not load the world map'))
   }, [allCodes])
 
   function updateDone(next: string[]) {
@@ -57,22 +58,29 @@ export default function App() {
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d')
     if (!ctx || !scene || spinning) return
-    if (plan) drawSpinFrame(ctx, scene, plan, big, TIMING.duration)
+    if (plan) drawSpinFrame(ctx, scene, plan, art, TIMING.duration)
     else drawSpinFrame(ctx, scene, idlePlan, undefined, 0)
-  }, [scene, plan, big, spinning, idlePlan])
+  }, [scene, plan, art, spinning, idlePlan])
 
   async function prepare() {
     const next = planSpin(codes, { targetCode, nearMiss })
-    const bigSticker = makeSticker(await loadFlag(codes[next.target]), REVEAL_FLAG_W)
+    const code = codes[next.target]
+    const [img, world] = await Promise.all([loadFlag(code), loadWorld(), loadNameFont()])
+    const nextArt: RevealArt = {
+      flag: makeFlag(img, REVEAL_FLAG_W),
+      color: mapColor(flagColor(img)),
+      name: COUNTRIES.find((c) => c.code === code)!.name,
+      world,
+    }
     setPlan(next)
-    setBig(bigSticker)
-    return { next, bigSticker }
+    setArt(nextArt)
+    return { next, nextArt }
   }
 
   async function spin() {
     if (!scene) return
     setError(null)
-    const { next, bigSticker } = await prepare()
+    const { next, nextArt } = await prepare()
     setSpinning(true)
     stopAudioRef.current?.()
     stopAudioRef.current = null
@@ -93,7 +101,7 @@ export default function App() {
     const ctx = canvasRef.current!.getContext('2d')!
     const tick = (now: number) => {
       const t = Math.min(TIMING.duration, Math.max(0, (now - t0) / 1000))
-      drawSpinFrame(ctx, scene, next, bigSticker, t)
+      drawSpinFrame(ctx, scene, next, nextArt, t)
       if (t < TIMING.duration) frameRef.current = requestAnimationFrame(tick)
       else setSpinning(false)
     }
@@ -107,7 +115,7 @@ export default function App() {
     setExportProgress(0)
     try {
       // Export replays the last spin you previewed; spin first to change it.
-      const current = plan && big ? { next: plan, bigSticker: big } : await prepare()
+      const current = plan && art ? { next: plan, nextArt: art } : await prepare()
       const audio = await renderAudio(await loadSounds(), buildCues(current.next), TIMING.duration)
       const blob = await exportMp4({
         width: FRAME_W,
@@ -115,7 +123,7 @@ export default function App() {
         duration: TIMING.duration,
         audio,
         drawFrame: (ctx, t) =>
-          drawSpinFrame(ctx as unknown as CanvasRenderingContext2D, scene, current.next, current.bigSticker, t),
+          drawSpinFrame(ctx as unknown as CanvasRenderingContext2D, scene, current.next, current.nextArt, t),
         onProgress: setExportProgress,
       })
       const name = COUNTRIES.find((c) => c.code === current.next.codes[current.next.target])!.name

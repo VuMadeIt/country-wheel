@@ -130,6 +130,54 @@ function wave(
   return out
 }
 
+// The flag itself for the map screen: a light wave and a soft shadow, no sticker gloss.
+export function makeFlag(img: HTMLImageElement, flagWidth: number): Sticker {
+  const w = flagWidth
+  const h = (w * FLAG_H) / FLAG_W
+  const pad = 2
+  const flat = document.createElement('canvas')
+  flat.width = Math.ceil(w + pad * 2)
+  flat.height = Math.ceil(h + pad * 2)
+  const g = flat.getContext('2d')!
+  g.beginPath()
+  g.roundRect(pad, pad, w, h, w * 0.015)
+  g.save()
+  g.clip()
+  g.drawImage(img, pad, pad, w, h)
+  g.restore()
+  g.lineWidth = 1.5
+  g.strokeStyle = 'rgba(0, 0, 0, 0.15)'
+  g.stroke()
+  return wave(flat, h * 0.04, 0.1, 0.08, { color: 'rgba(0, 0, 0, 0.25)', blur: w * 0.06, y: w * 0.03 })
+}
+
+// The flag's main colour: the most common saturated shade, ignoring white, black and grey.
+export function flagColor(img: HTMLImageElement): string {
+  const c = document.createElement('canvas')
+  c.width = 80
+  c.height = 60
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  g.drawImage(img, 0, 0, c.width, c.height)
+  const { data } = g.getImageData(0, 0, c.width, c.height)
+  const buckets = new Map<number, [number, number, number, number]>()
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, gr, b] = [data[i], data[i + 1], data[i + 2]]
+    if (Math.max(r, gr, b) - Math.min(r, gr, b) < 60) continue
+    const key = ((r >> 5) << 6) | ((gr >> 5) << 3) | (b >> 5)
+    const acc = buckets.get(key) ?? [0, 0, 0, 0]
+    acc[0]++
+    acc[1] += r
+    acc[2] += gr
+    acc[3] += b
+    buckets.set(key, acc)
+  }
+  let best: [number, number, number, number] | null = null
+  for (const acc of buckets.values()) if (!best || acc[0] > best[0]) best = acc
+  if (!best) return '#d23a2e'
+  const hex = (v: number) => Math.round(v / best[0]).toString(16).padStart(2, '0')
+  return `#${hex(best[1])}${hex(best[2])}${hex(best[3])}`
+}
+
 export async function loadStickers(codes: string[], flagWidth: number) {
   const entries = await Promise.all(
     codes.map(async (code) => [code, makeSticker(await loadFlag(code), flagWidth)] as const),

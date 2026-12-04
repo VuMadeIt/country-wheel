@@ -11,6 +11,7 @@
     "world": "node scripts/build-world.mjs"
   },
   "dependencies": {
+    "@fontsource/comic-neue": "^5.3.0",
     "flag-icons": "^7.6.0",
     "mp4-muxer": "^5.2.2",
     "react": "^19.3.1",

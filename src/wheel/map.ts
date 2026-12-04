@@ -1,0 +1,235 @@
+import worldUrl from '../data/world.json?url'
+import type { Sticker } from './flags'
+import { FRAME_H, FRAME_W } from './layout'
+import { TIMING, type SpinPlan } from './spin'
+
+export const REVEAL_FLAG_W = 300
+
+const OCEAN = '#a9dcf3'
+const LAND = '#e4e4e8'
+const DONE = '#7a7a80'
+const BORDER = '#ffffff'
+const NAME_INK = '#3a2410'
+// Comic Neue is bundled for machines without Comic Sans (Linux, Android).
+const NAME_FONT = '"Comic Sans MS", "Comic Sans", "Comic Neue", cursive'
+
+// Where the picked country ends up, and how much of the frame it may fill.
+const FOCUS = { x: FRAME_W / 2, y: 1060, w: FRAME_W * 0.6, h: FRAME_H * 0.35 }
+const FLAG_Y = 330
+const NAME_Y = 540
+// Miller units; stops tiny countries (Vatican, Monaco) zooming in absurdly far.
+const MIN_BOX = 0.12
+const WORLD_VIEW = { scale: FRAME_W / (Math.PI * 2), x: 0, y: 0.125 }
+
+interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export interface World {
+  shapes: Map<string, Path2D>
+  others: Path2D
+  boxes: Map<string, Box>
+}
+
+export interface RevealArt {
+  flag: Sticker
+  color: string
+  name: string
+  world: World
+}
+
+// Miller cylindrical, y pointing down. Clamped so the poles don't run off to infinity.
+function project(lon: number, lat: number): [number, number] {
+  const phi = (Math.max(-80, Math.min(84, lat)) * Math.PI) / 180
+  return [(lon * Math.PI) / 180, -1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * phi))]
+}
+
+type Polygon = number[][]
+
+function buildPath(polygons: Polygon[]): { path: Path2D; box: Box } {
+  const path = new Path2D()
+  let box: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }
+  let best = -1
+  for (const rings of polygons) {
+    rings.forEach((ring, r) => {
+      const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+      for (let i = 0; i < ring.length; i += 2) {
+        const [x, y] = project(ring[i] / 10, ring[i + 1] / 10)
+        if (i === 0) path.moveTo(x, y)
+        else path.lineTo(x, y)
+        b.x0 = Math.min(b.x0, x)
+        b.y0 = Math.min(b.y0, y)
+        b.x1 = Math.max(b.x1, x)
+        b.y1 = Math.max(b.y1, y)
+      }
+      path.closePath()
+      // Frame the zoom on the biggest landmass, not every far-flung island.
+      const area = (b.x1 - b.x0) * (b.y1 - b.y0)
+      if (r === 0 && area > best) {
+        best = area
+        box = b
+      }
+    })
+  }
+  return { path, box }
+}
+
+// Canvas text falls back silently while a font is still loading, so load it up front.
+export async function loadNameFont() {
+  await Promise.all(['Comic Sans MS', 'Comic Neue'].map((f) => document.fonts.load(`bold 100px "${f}"`)))
+}
+
+// Keep the picked country readable when its flag colour is close to the ocean.
+export function mapColor(flagHex: string): string {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const c = rgb(flagHex)
+  const o = rgb(OCEAN)
+  if (Math.hypot(c[0] - o[0], c[1] - o[1], c[2] - o[2]) >= 80) return flagHex
+  return `#${c.map((v) => Math.round(v * 0.62).toString(16).padStart(2, '0')).join('')}`
+}
+
+let worldPromise: Promise<World> | null = null
+export function loadWorld(): Promise<World> {
+  worldPromise ??= (async () => {
+    const data: { countries: Record<string, Polygon[]>; others: Polygon[] } = await (await fetch(worldUrl)).json()
+    const shapes = new Map<string, Path2D>()
+    const boxes = new Map<string, Box>()
+    for (const [code, polygons] of Object.entries(data.countries)) {
+      const { path, box } = buildPath(polygons)
+      shapes.set(code, path)
+      boxes.set(code, box)
+    }
+    return { shapes, boxes, others: buildPath(data.others).path }
+  })().catch((e) => {
+    worldPromise = null
+    throw e
+  })
+  return worldPromise
+}
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+const easeOutBack = (x: number) => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2)
+
+type Ctx = CanvasRenderingContext2D
+
+// The wheel cuts to a full-screen map: not-done countries light grey, done ones
+// dark grey, the pick in its flag colour. The camera then flies in on it.
+export function drawMapReveal(ctx: Ctx, plan: SpinPlan, art: RevealArt, t: number) {
+  const p = t - TIMING.land
+  const target = plan.codes[plan.target]
+  const pool = new Set(plan.codes)
+  const box = art.world.boxes.get(target)!
+  const bw = Math.max(box.x1 - box.x0, MIN_BOX)
+  const bh = Math.max(box.y1 - box.y0, MIN_BOX)
+  const near = {
+    scale: Math.min(FOCUS.w / bw, FOCUS.h / bh),
+    x: (box.x0 + box.x1) / 2,
+    y: (box.y0 + box.y1) / 2,
+  }
+  const e = easeInOutCubic(clamp01((p - 0.1) / 0.75))
+  const scale = Math.exp(lerp(Math.log(WORLD_VIEW.scale), Math.log(near.scale), e))
+  const cx = lerp(WORLD_VIEW.x, near.x, e)
+  const cy = lerp(WORLD_VIEW.y, near.y, e)
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.fillStyle = OCEAN
+  ctx.fillRect(0, 0, FRAME_W, FRAME_H)
+
+  ctx.save()
+  ctx.translate(FOCUS.x, FOCUS.y)
+  ctx.scale(scale, scale)
+  ctx.translate(-cx, -cy)
+  ctx.lineWidth = 1.6 / scale
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = BORDER
+  ctx.fillStyle = LAND
+  ctx.fill(art.world.others, 'evenodd')
+  ctx.stroke(art.world.others)
+  for (const [code, path] of art.world.shapes) {
+    if (code === target) continue
+    ctx.fillStyle = pool.has(code) ? LAND : DONE
+    ctx.fill(path, 'evenodd')
+    ctx.stroke(path)
+  }
+  const shape = art.world.shapes.get(target)!
+  ctx.fillStyle = art.color
+  ctx.fill(shape, 'evenodd')
+  ctx.stroke(shape)
+  ctx.restore()
+
+  // Small countries get a ring so they can be found before the zoom lands.
+  const size = Math.max(box.x1 - box.x0, box.y1 - box.y0) * scale
+  if (size < 40) {
+    const rx = FOCUS.x + ((box.x0 + box.x1) / 2 - cx) * scale
+    const ry = FOCUS.y + ((box.y0 + box.y1) / 2 - cy) * scale
+    ctx.beginPath()
+    ctx.arc(rx, ry, 30, 0, Math.PI * 2)
+    ctx.lineWidth = 11
+    ctx.strokeStyle = BORDER
+    ctx.stroke()
+    ctx.lineWidth = 6
+    ctx.strokeStyle = art.color
+    ctx.stroke()
+  }
+
+  const flagIn = easeOutBack(clamp01((p - 0.05) / 0.3))
+  if (flagIn > 0) {
+    ctx.save()
+    ctx.translate(FRAME_W / 2, FLAG_Y)
+    ctx.scale(flagIn, flagIn)
+    ctx.drawImage(art.flag, -art.flag.width / 2, -art.flag.height / 2)
+    ctx.restore()
+  }
+  const nameIn = easeOutBack(clamp01((p - 0.12) / 0.3))
+  if (nameIn > 0) {
+    ctx.save()
+    ctx.translate(FRAME_W / 2, NAME_Y)
+    ctx.scale(nameIn, nameIn)
+    drawName(ctx, art.name)
+    ctx.restore()
+  }
+}
+
+// Comic Sans, white with a dark outline. Long names shrink, then wrap onto two lines.
+function drawName(ctx: Ctx, name: string) {
+  const maxW = 960
+  const fit = (lines: string[], max: number) => {
+    ctx.font = `bold 100px ${NAME_FONT}`
+    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width))
+    return Math.min(max, (100 * maxW) / widest)
+  }
+  let lines = [name]
+  let size = fit(lines, 110)
+  const words = name.split(' ')
+  if (size < 80 && words.length > 1) {
+    let best = 1
+    let bestDiff = Infinity
+    for (let i = 1; i < words.length; i++) {
+      const diff = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length)
+      if (diff < bestDiff) {
+        bestDiff = diff
+        best = i
+      }
+    }
+    lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')]
+    size = fit(lines, 96)
+  }
+  ctx.font = `bold ${size}px ${NAME_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = size * 0.16
+  ctx.strokeStyle = NAME_INK
+  ctx.fillStyle = '#ffffff'
+  const lh = size * 1.05
+  lines.forEach((line, i) => {
+    const y = (i - (lines.length - 1) / 2) * lh
+    ctx.strokeText(line, 0, y)
+    ctx.fillText(line, 0, y)
+  })
+}
