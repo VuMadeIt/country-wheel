@@ -18,6 +18,7 @@ export interface WheelScene {
   codes: string[]
   stickers: Map<string, Sticker>
   background: string | null
+  globe?: CanvasImageSource | null
 }
 
 export interface WheelPose {
@@ -75,7 +76,7 @@ export function drawWheel(
   }
 
   const top = -Math.PI / 2
-  const rimW = lerp(22, 40, pose.zoom) * px
+  const rimW = lerp(7, 12, pose.zoom) * px
   ctx.beginPath()
   ctx.arc(0, 0, WHEEL_R + rimW, 0, Math.PI * 2)
   ctx.fillStyle = kraftPattern(ctx, RIM_TONE, 9)
@@ -103,16 +104,17 @@ export function drawWheel(
     ctx.restore()
   }
 
-  // Hub: a cardboard button on a white sticker backing.
+  // Hub: a little globe, or a cardboard button until the map data loads.
   ctx.rotate(-pose.angle)
-  ctx.beginPath()
-  ctx.arc(0, 0, WHEEL_R * 0.128, 0, Math.PI * 2)
-  ctx.fillStyle = '#ffffff'
-  ctx.fill()
-  ctx.beginPath()
-  ctx.arc(0, 0, WHEEL_R * 0.106, 0, Math.PI * 2)
-  ctx.fillStyle = kraftPattern(ctx, RIM_TONE, 2, 128)
-  ctx.fill()
+  const hubR = WHEEL_R * 0.17
+  if (scene.globe) {
+    ctx.drawImage(scene.globe, -hubR, -hubR, hubR * 2, hubR * 2)
+  } else {
+    ctx.beginPath()
+    ctx.arc(0, 0, hubR, 0, Math.PI * 2)
+    ctx.fillStyle = kraftPattern(ctx, RIM_TONE, 2, 128)
+    ctx.fill()
+  }
   ctx.restore()
 
   drawPointer(ctx, cam.topX, cam.topY, lerp(0.55, 1, pose.zoom), pose.pointerTilt)

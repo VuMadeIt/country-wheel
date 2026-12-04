@@ -9,6 +9,8 @@ const OCEAN = '#a9dcf3'
 const LAND = '#e4e4e8'
 const DONE = '#7a7a80'
 const BORDER = '#ffffff'
+const GLOBE_OCEAN = '#5fb4e6'
+const GLOBE_LAND = '#86c97a'
 const NAME_INK = '#3a2410'
 // Comic Neue is bundled for machines without Comic Sans (Linux, Android).
 const NAME_FONT = '"Comic Sans MS", "Comic Sans", "Comic Neue", cursive'
@@ -32,6 +34,7 @@ export interface World {
   shapes: Map<string, Path2D>
   others: Path2D
   boxes: Map<string, Box>
+  globe: HTMLCanvasElement
 }
 
 export interface RevealArt {
@@ -106,6 +109,59 @@ function buildPath(polygons: Polygon[], unwrap = false): { path: Path2D; box: Bo
   return { path, box }
 }
 
+// A little globe for the wheel hub, centred on the Atlantic.
+function makeGlobe(polygons: Polygon[], size: number): HTMLCanvasElement {
+  const lon0 = (-30 * Math.PI) / 180
+  const lat0 = (20 * Math.PI) / 180
+  const r = size / 2 - size * 0.06
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const g = c.getContext('2d')!
+  g.translate(size / 2, size / 2)
+  g.beginPath()
+  g.arc(0, 0, r + size * 0.05, 0, Math.PI * 2)
+  g.fillStyle = BORDER
+  g.fill()
+  g.beginPath()
+  g.arc(0, 0, r, 0, Math.PI * 2)
+  g.fillStyle = GLOBE_OCEAN
+  g.fill()
+  g.save()
+  g.clip()
+  const land = new Path2D()
+  for (const rings of polygons) {
+    const ring = rings[0]
+    for (let i = 0; i < ring.length; i += 2) {
+      const lon = (ring[i] / 10) * (Math.PI / 180) - lon0
+      const lat = (ring[i + 1] / 10) * (Math.PI / 180)
+      let x = Math.cos(lat) * Math.sin(lon)
+      let y = -(Math.cos(lat0) * Math.sin(lat) - Math.sin(lat0) * Math.cos(lat) * Math.cos(lon))
+      // Points on the far side get pinned to the horizon.
+      if (Math.sin(lat0) * Math.sin(lat) + Math.cos(lat0) * Math.cos(lat) * Math.cos(lon) < 0) {
+        const d = Math.hypot(x, y) || 1
+        x /= d
+        y /= d
+      }
+      if (i === 0) land.moveTo(x * r, y * r)
+      else land.lineTo(x * r, y * r)
+    }
+    land.closePath()
+  }
+  g.fillStyle = GLOBE_LAND
+  g.fill(land)
+  g.lineWidth = size * 0.006
+  g.strokeStyle = BORDER
+  g.stroke(land)
+  const shade = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r)
+  shade.addColorStop(0, 'rgba(255, 255, 255, 0.35)')
+  shade.addColorStop(0.6, 'rgba(255, 255, 255, 0)')
+  shade.addColorStop(1, 'rgba(20, 60, 90, 0.18)')
+  g.fillStyle = shade
+  g.fillRect(-r, -r, r * 2, r * 2)
+  g.restore()
+  return c
+}
+
 // Canvas text falls back silently while a font is still loading, so load it up front.
 export async function loadNameFont() {
   await Promise.all(['Comic Sans MS', 'Comic Neue'].map((f) => document.fonts.load(`bold 100px "${f}"`)))
@@ -131,7 +187,8 @@ export function loadWorld(): Promise<World> {
       shapes.set(code, path)
       boxes.set(code, box)
     }
-    return { shapes, boxes, others: buildPath(data.others).path }
+    const globe = makeGlobe([...Object.values(data.countries).flat(), ...data.others], 1024)
+    return { shapes, boxes, others: buildPath(data.others).path, globe }
   })().catch((e) => {
     worldPromise = null
     throw e

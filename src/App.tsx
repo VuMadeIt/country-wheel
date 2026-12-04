@@ -19,6 +19,7 @@ const BACKGROUNDS = [
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [stickers, setStickers] = useState<Map<string, Sticker> | null>(null)
+  const [globe, setGlobe] = useState<HTMLCanvasElement | null>(null)
   const [targetName, setTargetName] = useState('')
   const [nearMiss, setNearMiss] = useState(false)
   const [bgId, setBgId] = useState<(typeof BACKGROUNDS)[number]['id']>('magenta')
@@ -37,14 +38,19 @@ export default function App() {
   const codes = useMemo(() => allCodes.filter((c) => !done.includes(c)), [allCodes, done])
   const available = COUNTRIES.filter((c) => !done.includes(c.code))
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
-  const scene = useMemo(() => (stickers ? { codes, stickers, background } : null), [codes, stickers, background])
+  const scene = useMemo(
+    () => (stickers ? { codes, stickers, background, globe } : null),
+    [codes, stickers, background, globe],
+  )
   const targetCode = available.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
   const invalidTarget = targetName.trim() !== '' && !targetCode
 
   useEffect(() => {
     loadStickers(allCodes, FLAG_W).then(setStickers)
     loadSounds().catch(() => setError('Could not load sound effects'))
-    loadWorld().catch(() => setError('Could not load the world map'))
+    loadWorld()
+      .then((w) => setGlobe(w.globe))
+      .catch(() => setError('Could not load the world map'))
   }, [allCodes])
 
   function updateDone(next: string[]) {
