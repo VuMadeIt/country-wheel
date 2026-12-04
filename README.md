@@ -23,7 +23,7 @@ Export uses WebCodecs, so use Chrome or Edge. Audio is AAC when the browser can 
 
 ## Map
 
-Country shapes come from [Natural Earth](https://www.naturalearthdata.com/) 1:50m (public domain), which draws borders by who controls each area. `npm run world` rebuilds `src/data/world.json`.
+Country shapes come from [Natural Earth](https://www.naturalearthdata.com/) 1:50m (public domain). Natural Earth draws borders by who controls each area; the build script redraws the ones where the UN differs (Crimea with Ukraine, the Golan Heights with Syria, Northern Cyprus with Cyprus, Somaliland with Somalia). `npm run world` rebuilds `src/data/world.json`.
 
 The name uses Comic Sans when the computer has it, and the bundled Comic Neue otherwise.
 
