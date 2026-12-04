@@ -1,33 +1,8 @@
-import type { Region } from '../data/countries'
 import { TIMING, tickTimes, type SpinPlan } from '../wheel/spin'
 
-const NAMES = [
-  'tick', 'whoosh', 'drumroll', 'cymbal', 'pop', 'cheer',
-  'gong', 'djembe', 'djembe2', 'mbira_2286', 'castanets', 'maraca', 'didgeridoo',
-  'jingle_pizzi00', 'jingle_pizzi04', 'jingle_sax00', 'jingle_steel03',
-] as const
+const NAMES = ['tick', 'whoosh'] as const
 type SoundName = (typeof NAMES)[number]
 export type SoundBank = Map<SoundName, AudioBuffer>
-
-// A short instrument hit per region, layered on the landing.
-const STINGS: Record<Region, SoundName[]> = {
-  'east-asia': ['gong'],
-  'southeast-asia': ['gong'],
-  'south-asia': ['gong'],
-  'central-asia': ['gong'],
-  'middle-east': ['djembe2'],
-  'north-africa': ['djembe2'],
-  'west-africa': ['djembe'],
-  'east-africa': ['djembe', 'mbira_2286'],
-  'southern-africa': ['mbira_2286'],
-  'europe-west': ['jingle_pizzi00'],
-  'europe-east': ['jingle_pizzi04'],
-  nordic: ['jingle_pizzi04'],
-  'north-america': ['jingle_sax00'],
-  'latin-america': ['maraca', 'castanets'],
-  caribbean: ['jingle_steel03'],
-  oceania: ['didgeridoo'],
-}
 
 export interface Cue {
   name: SoundName
@@ -56,19 +31,12 @@ export function loadSounds(): Promise<SoundBank> {
   return bankPromise
 }
 
-export function buildCues(plan: SpinPlan, region: Region): Cue[] {
-  const land = TIMING.land
+// Only the spin makes noise: a whoosh as it lets go, then a tick per peg.
+export function buildCues(plan: SpinPlan): Cue[] {
   const cues: Cue[] = [{ name: 'whoosh', at: TIMING.windup - 0.06, gain: 0.8 }]
   tickTimes(plan, 0.045).forEach((at, i) => {
     cues.push({ name: 'tick', at, gain: 0.55, rate: 0.94 + ((i * 7919) % 13) / 100 })
   })
-  cues.push({ name: 'drumroll', at: land - 2.3, gain: 0.5, fadeOutAt: land })
-  // Landing sounds run past the end of the clip; fade them so preview and export end the same way.
-  const tail = { fadeOutAt: TIMING.duration, fadeLength: 0.6 }
-  cues.push({ name: 'cymbal', at: land, gain: 0.55, ...tail })
-  cues.push({ name: 'pop', at: land + 0.08, gain: 0.8 })
-  STINGS[region].forEach((name, i) => cues.push({ name, at: land + 0.12 + i * 0.18, gain: 0.85, ...tail }))
-  cues.push({ name: 'cheer', at: land + 0.25, gain: 0.45, ...tail })
   return cues
 }
 

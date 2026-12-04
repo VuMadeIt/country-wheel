@@ -69,10 +69,6 @@ export default function App() {
     return { next, bigSticker }
   }
 
-  function cuesFor(p: SpinPlan) {
-    return buildCues(p, COUNTRIES.find((c) => c.code === p.codes[p.target])!.region)
-  }
-
   async function spin() {
     if (!scene) return
     setError(null)
@@ -87,7 +83,7 @@ export default function App() {
         await audio.resume()
         const bank = await loadSounds()
         const startAt = audio.currentTime + 0.05
-        stopAudioRef.current = scheduleCues(audio, bank, cuesFor(next), startAt)
+        stopAudioRef.current = scheduleCues(audio, bank, buildCues(next), startAt)
         t0 = performance.now() + 50
       } catch {
         setError('Sound effects failed to load, so this spin is silent')
@@ -112,7 +108,7 @@ export default function App() {
     try {
       // Export replays the last spin you previewed; spin first to change it.
       const current = plan && big ? { next: plan, bigSticker: big } : await prepare()
-      const audio = await renderAudio(await loadSounds(), cuesFor(current.next), TIMING.duration)
+      const audio = await renderAudio(await loadSounds(), buildCues(current.next), TIMING.duration)
       const blob = await exportMp4({
         width: FRAME_W,
         height: FRAME_H,
@@ -194,8 +190,8 @@ export default function App() {
           {exportProgress !== null
             ? `Exporting… ${Math.round(exportProgress * 100)}%`
             : plan
-              ? 'Export this spin (6s MP4)'
-              : 'Export 6s MP4'}
+              ? 'Export this spin (5s MP4)'
+              : 'Export 5s MP4'}
         </button>
         {landed && !spinning && <p className="result">Landed on {landed.name}</p>}
         {landed && !spinning && exportProgress === null && !done.includes(landed.code) && (
