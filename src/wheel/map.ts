@@ -64,14 +64,14 @@ function meanLon(ring: number[]): number {
   return sum / (ring.length / 2)
 }
 
-// The zoom frames the biggest landmass. With `unwrap`, islands across the date
+// The zoom frames the biggest landmass and any large islands next to it. With `unwrap`, islands across the date
 // line (Fiji, New Zealand's Chathams) are shifted next to it instead of drawn
 // at the far edge of the map.
 function buildPath(polygons: Polygon[], unwrap = false): { path: Path2D; box: Box } {
   const main = polygons.reduce<Polygon | null>((m, p) => (!m || ringArea(p[0]) > ringArea(m[0]) ? p : m), null)
   const ref = main && unwrap ? meanLon(main[0]) : 0
   const path = new Path2D()
-  let box: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }
+  const outer: { box: Box; area: number; main: boolean }[] = []
   for (const rings of polygons) {
     const lon = unwrap ? meanLon(rings[0]) : ref
     const shift = lon - ref > 1800 ? -3600 : ref - lon > 1800 ? 3600 : 0
@@ -87,8 +87,21 @@ function buildPath(polygons: Polygon[], unwrap = false): { path: Path2D; box: Bo
         b.y1 = Math.max(b.y1, y)
       }
       path.closePath()
-      if (r === 0 && rings === main) box = b
+      if (r === 0) outer.push({ box: b, area: ringArea(ring), main: rings === main })
     })
+  }
+  // Also frame big neighbouring islands, e.g. both of New Zealand's main islands.
+  const m = outer.find((o) => o.main)
+  if (!m) return { path, box: { x0: 0, y0: 0, x1: 0, y1: 0 } }
+  const reach = Math.max(m.box.x1 - m.box.x0, m.box.y1 - m.box.y0)
+  const box = { ...m.box }
+  for (const o of outer) {
+    const gap = Math.max(o.box.x0 - m.box.x1, m.box.x0 - o.box.x1, o.box.y0 - m.box.y1, m.box.y0 - o.box.y1)
+    if (o.area < m.area * 0.2 || gap > reach) continue
+    box.x0 = Math.min(box.x0, o.box.x0)
+    box.y0 = Math.min(box.y0, o.box.y0)
+    box.x1 = Math.max(box.x1, o.box.x1)
+    box.y1 = Math.max(box.y1, o.box.y1)
   }
   return { path, box }
 }
