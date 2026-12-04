@@ -10,6 +10,8 @@ export function drawSpinFrame(
   big: Sticker | undefined,
   t: number,
 ) {
+  // Draw the wheel as it was when the spin was planned, even if the pool changed since.
+  scene = { ...scene, codes: plan.codes }
   clearFrame(ctx, scene.background)
   drawWheel(ctx, scene, poseAt(plan, t), { index: plan.target, dim: revealDim(t) })
   drawReveal(ctx, plan, scene, big, t)
