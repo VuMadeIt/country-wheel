@@ -47,7 +47,7 @@ export default function App() {
   }, [allCodes])
 
   function updateDone(next: string[]) {
-    saveDone(next)
+    if (!saveDone(next)) setError("Couldn't save the done list in this browser, so it resets on reload")
     // Keep the previewed spin so it can still be exported after marking its winner done.
     setDone(next)
   }

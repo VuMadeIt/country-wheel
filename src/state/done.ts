@@ -9,6 +9,11 @@ export function loadDone(): string[] {
   }
 }
 
-export function saveDone(codes: string[]) {
-  localStorage.setItem(KEY, JSON.stringify(codes))
+export function saveDone(codes: string[]): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(codes))
+    return true
+  } catch {
+    return false
+  }
 }
