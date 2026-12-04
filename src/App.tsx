@@ -35,6 +35,7 @@ export default function App() {
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
   const scene = useMemo(() => (stickers ? { codes, stickers, background } : null), [codes, stickers, background])
   const targetCode = COUNTRIES.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
+  const invalidTarget = targetName.trim() !== '' && !targetCode
 
   useEffect(() => {
     loadStickers(codes, FLAG_W).then(setStickers)
