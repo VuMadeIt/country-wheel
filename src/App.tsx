@@ -163,10 +163,10 @@ export default function App() {
           <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
           Sound in preview
         </label>
-        <button className="primary" disabled={!scene || spinning || exportProgress !== null} onClick={spin}>
+        <button className="primary" disabled={!scene || spinning || exportProgress !== null || invalidTarget} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
-        <button disabled={!scene || spinning || exportProgress !== null} onClick={exportVideo}>
+        <button disabled={!scene || spinning || exportProgress !== null || invalidTarget} onClick={exportVideo}>
           {exportProgress !== null
             ? `Exporting… ${Math.round(exportProgress * 100)}%`
             : plan
