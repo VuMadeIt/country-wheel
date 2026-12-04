@@ -82,12 +82,17 @@ export default function App() {
     stopAudioRef.current = null
     let t0 = performance.now()
     if (sound) {
-      const audio = (audioRef.current ??= new AudioContext())
-      await audio.resume()
-      const bank = await loadSounds()
-      const startAt = audio.currentTime + 0.05
-      stopAudioRef.current = scheduleCues(audio, bank, cuesFor(next), startAt)
-      t0 = performance.now() + 50
+      try {
+        const audio = (audioRef.current ??= new AudioContext())
+        await audio.resume()
+        const bank = await loadSounds()
+        const startAt = audio.currentTime + 0.05
+        stopAudioRef.current = scheduleCues(audio, bank, cuesFor(next), startAt)
+        t0 = performance.now() + 50
+      } catch {
+        setError('Sound effects failed to load, so this spin is silent')
+        t0 = performance.now()
+      }
     }
     const ctx = canvasRef.current!.getContext('2d')!
     const tick = (now: number) => {
@@ -185,7 +190,7 @@ export default function App() {
         <button className="primary" disabled={!scene || spinning || exportProgress !== null || codes.length === 0} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
-        <button disabled={!scene || spinning || exportProgress !== null} onClick={exportVideo}>
+        <button disabled={!scene || spinning || exportProgress !== null || invalidTarget} onClick={exportVideo}>
           {exportProgress !== null
             ? `Exporting… ${Math.round(exportProgress * 100)}%`
             : plan
