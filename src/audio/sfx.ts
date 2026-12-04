@@ -35,6 +35,7 @@ export interface Cue {
   gain: number
   rate?: number
   fadeOutAt?: number
+  fadeLength?: number
 }
 
 let bankPromise: Promise<SoundBank> | null = null
@@ -48,7 +49,10 @@ export function loadSounds(): Promise<SoundBank> {
       }),
     )
     return new Map(entries)
-  })()
+  })().catch((e) => {
+    bankPromise = null
+    throw e
+  })
   return bankPromise
 }
 
@@ -59,10 +63,12 @@ export function buildCues(plan: SpinPlan, region: Region): Cue[] {
     cues.push({ name: 'tick', at, gain: 0.55, rate: 0.94 + ((i * 7919) % 13) / 100 })
   })
   cues.push({ name: 'drumroll', at: land - 2.3, gain: 0.5, fadeOutAt: land })
-  cues.push({ name: 'cymbal', at: land, gain: 0.55 })
+  // Landing sounds run past the end of the clip; fade them so preview and export end the same way.
+  const tail = { fadeOutAt: TIMING.duration, fadeLength: 0.6 }
+  cues.push({ name: 'cymbal', at: land, gain: 0.55, ...tail })
   cues.push({ name: 'pop', at: land + 0.08, gain: 0.8 })
-  STINGS[region].forEach((name, i) => cues.push({ name, at: land + 0.12 + i * 0.18, gain: 0.85 }))
-  cues.push({ name: 'cheer', at: land + 0.25, gain: 0.45 })
+  STINGS[region].forEach((name, i) => cues.push({ name, at: land + 0.12 + i * 0.18, gain: 0.85, ...tail }))
+  cues.push({ name: 'cheer', at: land + 0.25, gain: 0.45, ...tail })
   return cues
 }
 
@@ -88,7 +94,7 @@ export function scheduleCues(ctx: BaseAudioContext, bank: SoundBank, cues: Cue[]
     const t = startAt + cue.at
     gain.gain.setValueAtTime(cue.gain, t)
     if (cue.fadeOutAt !== undefined) {
-      gain.gain.setValueAtTime(cue.gain, startAt + cue.fadeOutAt - 0.15)
+      gain.gain.setValueAtTime(cue.gain, startAt + cue.fadeOutAt - (cue.fadeLength ?? 0.15))
       gain.gain.linearRampToValueAtTime(0, startAt + cue.fadeOutAt)
     }
     src.connect(gain).connect(limiter)

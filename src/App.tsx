@@ -39,6 +39,7 @@ export default function App() {
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
   const scene = useMemo(() => (stickers ? { codes, stickers, background } : null), [codes, stickers, background])
   const targetCode = available.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
+  const invalidTarget = targetName.trim() !== '' && !targetCode
 
   useEffect(() => {
     loadStickers(allCodes, FLAG_W).then(setStickers)
@@ -46,10 +47,9 @@ export default function App() {
   }, [allCodes])
 
   function updateDone(next: string[]) {
-    saveDone(next)
+    if (!saveDone(next)) setError("Couldn't save the done list in this browser, so it resets on reload")
+    // Keep the previewed spin so it can still be exported after marking its winner done.
     setDone(next)
-    setPlan(null)
-    setBig(undefined)
   }
 
   // Idle: show the opening frame of the next spin.
@@ -82,12 +82,17 @@ export default function App() {
     stopAudioRef.current = null
     let t0 = performance.now()
     if (sound) {
-      const audio = (audioRef.current ??= new AudioContext())
-      await audio.resume()
-      const bank = await loadSounds()
-      const startAt = audio.currentTime + 0.05
-      stopAudioRef.current = scheduleCues(audio, bank, cuesFor(next), startAt)
-      t0 = performance.now() + 50
+      try {
+        const audio = (audioRef.current ??= new AudioContext())
+        await audio.resume()
+        const bank = await loadSounds()
+        const startAt = audio.currentTime + 0.05
+        stopAudioRef.current = scheduleCues(audio, bank, cuesFor(next), startAt)
+        t0 = performance.now() + 50
+      } catch {
+        setError('Sound effects failed to load, so this spin is silent')
+        t0 = performance.now()
+      }
     }
     const ctx = canvasRef.current!.getContext('2d')!
     const tick = (now: number) => {
@@ -182,10 +187,10 @@ export default function App() {
           <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
           Sound in preview
         </label>
-        <button className="primary" disabled={!scene || spinning || exportProgress !== null || codes.length === 0} onClick={spin}>
+        <button className="primary" disabled={!scene || spinning || exportProgress !== null || codes.length === 0 || invalidTarget} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
-        <button disabled={!scene || spinning || exportProgress !== null} onClick={exportVideo}>
+        <button disabled={!scene || spinning || exportProgress !== null || (invalidTarget && !plan)} onClick={exportVideo}>
           {exportProgress !== null
             ? `Exporting… ${Math.round(exportProgress * 100)}%`
             : plan
