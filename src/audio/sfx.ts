@@ -48,7 +48,10 @@ export function loadSounds(): Promise<SoundBank> {
       }),
     )
     return new Map(entries)
-  })()
+  })().catch((e) => {
+    bankPromise = null
+    throw e
+  })
   return bankPromise
 }
 
