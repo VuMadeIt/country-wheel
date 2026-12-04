@@ -48,9 +48,8 @@ export default function App() {
 
   function updateDone(next: string[]) {
     saveDone(next)
+    // Keep the previewed spin so it can still be exported after marking its winner done.
     setDone(next)
-    setPlan(null)
-    setBig(undefined)
   }
 
   // Idle: show the opening frame of the next spin.
