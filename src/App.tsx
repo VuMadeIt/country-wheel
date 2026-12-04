@@ -29,6 +29,7 @@ export default function App() {
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
   const scene = useMemo(() => (stickers ? { codes, stickers, background } : null), [codes, stickers, background])
   const targetCode = COUNTRIES.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
+  const invalidTarget = targetName.trim() !== '' && !targetCode
 
   useEffect(() => {
     loadStickers(codes, FLAG_W).then(setStickers)
@@ -101,7 +102,7 @@ export default function App() {
             ))}
           </select>
         </label>
-        <button className="primary" disabled={!scene || spinning} onClick={spin}>
+        <button className="primary" disabled={!scene || spinning || invalidTarget} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
         {landed && !spinning && <p className="result">Landed on {landed.name}</p>}
