@@ -204,8 +204,8 @@ export default function App() {
           {exportProgress !== null
             ? `Exporting… ${Math.round(exportProgress * 100)}%`
             : plan
-              ? 'Export this spin (5s MP4)'
-              : 'Export 5s MP4'}
+              ? `Export this spin (${TIMING.duration}s MP4)`
+              : `Export ${TIMING.duration}s MP4`}
         </button>
         {landed && !spinning && <p className="result">Landed on {landed.name}</p>}
         {landed && !spinning && exportProgress === null && !done.includes(landed.code) && (
