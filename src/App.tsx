@@ -171,7 +171,7 @@ export default function App() {
         <button className="primary" disabled={!scene || spinning || exportProgress !== null || invalidTarget} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
-        <button disabled={!scene || spinning || exportProgress !== null || invalidTarget} onClick={exportVideo}>
+        <button disabled={!scene || spinning || exportProgress !== null || (invalidTarget && !plan)} onClick={exportVideo}>
           {exportProgress !== null
             ? `Exporting… ${Math.round(exportProgress * 100)}%`
             : plan
