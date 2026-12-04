@@ -113,14 +113,14 @@ export function drawReveal(
     ctx.stroke()
   }
 
+  drawConfetti(ctx, plan.seed, p - CONFETTI_AT)
+
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rotation)
   ctx.scale(scale, scale)
   ctx.drawImage(big, -big.width / 2, -big.height / 2)
   ctx.restore()
-
-  drawConfetti(ctx, plan.seed, p - CONFETTI_AT)
 }
 
 function drawConfetti(ctx: CanvasRenderingContext2D, seed: number, tau: number) {
