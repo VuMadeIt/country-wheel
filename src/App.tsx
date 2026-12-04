@@ -39,6 +39,7 @@ export default function App() {
   const background = BACKGROUNDS.find((b) => b.id === bgId)!.color
   const scene = useMemo(() => (stickers ? { codes, stickers, background } : null), [codes, stickers, background])
   const targetCode = available.find((c) => c.name.toLowerCase() === targetName.trim().toLowerCase())?.code ?? null
+  const invalidTarget = targetName.trim() !== '' && !targetCode
 
   useEffect(() => {
     loadStickers(allCodes, FLAG_W).then(setStickers)
@@ -187,7 +188,7 @@ export default function App() {
           <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
           Sound in preview
         </label>
-        <button className="primary" disabled={!scene || spinning || exportProgress !== null || codes.length === 0} onClick={spin}>
+        <button className="primary" disabled={!scene || spinning || exportProgress !== null || codes.length === 0 || invalidTarget} onClick={spin}>
           {spinning ? 'Spinning…' : 'Spin'}
         </button>
         <button disabled={!scene || spinning || exportProgress !== null || invalidTarget} onClick={exportVideo}>
