@@ -31,3 +31,57 @@
   flex-direction: column;
   gap: 16px;
 }
+.panel h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: #c9c6be;
+}
+.panel label.row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.panel input:not([type='checkbox']),
+.panel select {
+  font: inherit;
+  font-size: 15px;
+  color: #f4f1ea;
+  background: #23242a;
+  border: 1px solid #3a3b42;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.panel button {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  background: #2f3037;
+  color: #f4f1ea;
+}
+.panel button.primary {
+  background: #ffc531;
+  color: #1d1d22;
+}
+.panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.hint {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: #ff8a7a;
+}
+.result {
+  margin: 0;
+  font-size: 15px;
+}
