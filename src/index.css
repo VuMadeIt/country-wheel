@@ -1,2 +1,7 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+body {
+  background: #16171b;
+  color: #f4f1ea;
+  font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+}
