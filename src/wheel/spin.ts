@@ -4,9 +4,9 @@ import type { WheelPose } from './render'
 export const TIMING = {
   windup: 0.18,
   zoomStart: 0.3,
-  zoomEnd: 1.5,
-  land: 4.5,
-  duration: 6,
+  zoomEnd: 1.4,
+  land: 3,
+  duration: 4,
 }
 
 const TURNS = 2
