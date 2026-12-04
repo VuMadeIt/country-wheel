@@ -3,9 +3,9 @@
 A spin-the-wheel country picker for an Instagram Reel series. It exports a 5-second 1080×1920 MP4 with sound. You chroma-key it over your own footage.
 
 - 199 entries: the 193 UN members, plus Vatican City, Palestine, Taiwan, Kosovo, Hong Kong and Puerto Rico.
-- Glossy sticker flags sit on a kraft cardboard wheel. The camera starts on the whole wheel and zooms in on the pointer.
+- Flags sit on a kraft cardboard wheel with a thin rim and a little globe in the middle. The camera starts on the whole wheel and zooms in on the pointer.
 - The wheel lands at 4.0s and cuts to a full-screen world map. Countries still to do are light grey, done ones are dark grey, and the pick is filled in its flag colour while the camera zooms in on it. The flag and name (Comic Sans) sit on top.
-- The only sounds are the whoosh and ticks of the spin.
+- The only sound is the tick of the spin.
 - **Land on**: type a country to choose the result, or leave it blank for a random one. **Near miss** makes the wheel only just creep onto it.
 - **Mark done** takes a country off future spins. The done list is saved in the browser.
 - The background can be magenta key, green key or black.
