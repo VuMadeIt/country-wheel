@@ -37,51 +37,97 @@ export function loadFlag(code: string): Promise<HTMLImageElement> {
 
 export type Sticker = HTMLCanvasElement
 
-// A flag as a rounded sticker: white border, thin dark outline, soft shadow.
+// A flag as a puffy, glossy sticker on a white backing, bent with a slight wave.
 export function makeSticker(img: HTMLImageElement, flagWidth: number): Sticker {
-  const fw = flagWidth
-  const fh = (fw * FLAG_H) / FLAG_W
-  const border = Math.round(fw * 0.07)
-  const shadow = Math.round(fw * 0.06)
-  const radius = fh * 0.14
-  const w = fw + border * 2
-  const h = fh + border * 2
-  const c = document.createElement('canvas')
-  c.width = Math.ceil(w + shadow * 2)
-  c.height = Math.ceil(h + shadow * 3)
-  const ctx = c.getContext('2d')!
-  const x = shadow
-  const y = shadow
+  const w = flagWidth
+  const h = (w * FLAG_H) / FLAG_W
+  const border = Math.round(w * 0.0625)
+  const radius = w * 0.0625
+  const pad = border + 4
 
-  ctx.save()
-  ctx.shadowColor = 'rgba(20, 20, 30, 0.28)'
-  ctx.shadowBlur = shadow
-  ctx.shadowOffsetY = shadow * 0.5
-  ctx.fillStyle = '#ffffff'
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, radius + border)
-  ctx.fill()
-  ctx.restore()
+  const flat = document.createElement('canvas')
+  flat.width = Math.ceil(w + pad * 2)
+  flat.height = Math.ceil(h + pad * 2)
+  const g = flat.getContext('2d')!
+  g.fillStyle = '#ffffff'
+  g.beginPath()
+  g.roundRect(pad - border, pad - border, w + border * 2, h + border * 2, radius + border)
+  g.fill()
+  g.strokeStyle = 'rgba(120, 95, 60, 0.35)'
+  g.lineWidth = Math.max(1, border * 0.12)
+  g.stroke()
 
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(x + border, y + border, fw, fh, radius)
-  ctx.clip()
-  ctx.drawImage(img, x + border, y + border, fw, fh)
-  ctx.restore()
+  g.save()
+  g.beginPath()
+  g.roundRect(pad, pad, w, h, radius)
+  g.clip()
+  g.drawImage(img, pad, pad, w, h)
+  // Dome: a little darker toward the edges.
+  const dome = g.createRadialGradient(pad + w * 0.42, pad + h * 0.38, Math.min(w, h) * 0.15, pad + w / 2, pad + h / 2, Math.max(w, h) * 0.72)
+  dome.addColorStop(0, 'rgba(0,0,0,0)')
+  dome.addColorStop(1, 'rgba(0,0,0,0.2)')
+  g.fillStyle = dome
+  g.fillRect(pad, pad, w, h)
+  // Bevel: lit top edge, shaded bottom edge.
+  const bw = Math.max(2, w * 0.03)
+  const bevel = g.createLinearGradient(0, pad, 0, pad + h)
+  bevel.addColorStop(0, 'rgba(255,255,255,0.7)')
+  bevel.addColorStop(0.5, 'rgba(255,255,255,0)')
+  bevel.addColorStop(1, 'rgba(0,0,0,0.25)')
+  g.lineWidth = bw
+  g.strokeStyle = bevel
+  g.beginPath()
+  g.roundRect(pad + bw / 2, pad + bw / 2, w - bw, h - bw, radius)
+  g.stroke()
+  // Gloss highlights.
+  const hl = g.createLinearGradient(0, pad, 0, pad + h * 0.4)
+  hl.addColorStop(0, 'rgba(255,255,255,0.6)')
+  hl.addColorStop(1, 'rgba(255,255,255,0.05)')
+  g.fillStyle = hl
+  g.beginPath()
+  g.ellipse(pad + w * 0.34, pad + h * 0.18, w * 0.42, h * 0.2, -0.25, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = 'rgba(255,255,255,0.35)'
+  g.beginPath()
+  g.ellipse(pad + w * 0.8, pad + h * 0.84, w * 0.12, h * 0.05, -0.3, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
 
-  ctx.lineWidth = Math.max(1.5, fw * 0.012)
-  ctx.strokeStyle = 'rgba(20, 20, 30, 0.35)'
-  ctx.beginPath()
-  ctx.roundRect(x + border, y + border, fw, fh, radius)
-  ctx.stroke()
+  return wave(flat, h * 0.06, 0.12, 0.14, { color: 'rgba(60,35,10,0.5)', blur: w * 0.1, y: w * 0.05 })
+}
 
-  ctx.lineWidth = Math.max(2, fw * 0.018)
-  ctx.strokeStyle = '#1d1d22'
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, radius + border)
-  ctx.stroke()
-  return c
+// Bend a flat image into a gentle wave by shifting 2px columns, then shade the folds.
+function wave(
+  flat: HTMLCanvasElement,
+  amp: number,
+  light: number,
+  dark: number,
+  shadow: { color: string; blur: number; y: number },
+): HTMLCanvasElement {
+  const sp = Math.ceil(shadow.blur + shadow.y)
+  const out = document.createElement('canvas')
+  out.width = flat.width + sp * 2
+  out.height = Math.ceil(flat.height + amp * 2 + sp * 2)
+  const o = out.getContext('2d')!
+  const strips = Math.ceil(flat.width / 2)
+  const phase = (sx: number) => (sx / flat.width) * Math.PI * 1.6
+  o.save()
+  o.shadowColor = shadow.color
+  o.shadowBlur = shadow.blur
+  o.shadowOffsetY = shadow.y
+  for (let i = 0; i < strips; i++) {
+    const sx = i * 2
+    o.drawImage(flat, sx, 0, 2, flat.height, sp + sx, sp + amp + Math.sin(phase(sx)) * amp, 2.4, flat.height)
+  }
+  o.restore()
+  o.globalCompositeOperation = 'source-atop'
+  for (let i = 0; i < strips; i++) {
+    const sx = i * 2
+    const d = Math.cos(phase(sx))
+    o.fillStyle = d > 0 ? `rgba(255,255,255,${light * d})` : `rgba(0,0,0,${-dark * d})`
+    o.fillRect(sp + sx, 0, 2.4, out.height)
+  }
+  return out
 }
 
 export async function loadStickers(codes: string[], flagWidth: number) {
