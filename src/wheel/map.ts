@@ -49,15 +49,36 @@ function project(lon: number, lat: number): [number, number] {
 
 type Polygon = number[][]
 
-function buildPath(polygons: Polygon[]): { path: Path2D; box: Box } {
+function ringArea(ring: number[]): number {
+  let a = 0
+  for (let i = 0; i < ring.length; i += 2) {
+    const j = (i + 2) % ring.length
+    a += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]
+  }
+  return Math.abs(a) / 2
+}
+
+function meanLon(ring: number[]): number {
+  let sum = 0
+  for (let i = 0; i < ring.length; i += 2) sum += ring[i]
+  return sum / (ring.length / 2)
+}
+
+// The zoom frames the biggest landmass. With `unwrap`, islands across the date
+// line (Fiji, New Zealand's Chathams) are shifted next to it instead of drawn
+// at the far edge of the map.
+function buildPath(polygons: Polygon[], unwrap = false): { path: Path2D; box: Box } {
+  const main = polygons.reduce<Polygon | null>((m, p) => (!m || ringArea(p[0]) > ringArea(m[0]) ? p : m), null)
+  const ref = main && unwrap ? meanLon(main[0]) : 0
   const path = new Path2D()
   let box: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }
-  let best = -1
   for (const rings of polygons) {
+    const lon = unwrap ? meanLon(rings[0]) : ref
+    const shift = lon - ref > 1800 ? -3600 : ref - lon > 1800 ? 3600 : 0
     rings.forEach((ring, r) => {
       const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
       for (let i = 0; i < ring.length; i += 2) {
-        const [x, y] = project(ring[i] / 10, ring[i + 1] / 10)
+        const [x, y] = project((ring[i] + shift) / 10, ring[i + 1] / 10)
         if (i === 0) path.moveTo(x, y)
         else path.lineTo(x, y)
         b.x0 = Math.min(b.x0, x)
@@ -66,12 +87,7 @@ function buildPath(polygons: Polygon[]): { path: Path2D; box: Box } {
         b.y1 = Math.max(b.y1, y)
       }
       path.closePath()
-      // Frame the zoom on the biggest landmass, not every far-flung island.
-      const area = (b.x1 - b.x0) * (b.y1 - b.y0)
-      if (r === 0 && area > best) {
-        best = area
-        box = b
-      }
+      if (r === 0 && rings === main) box = b
     })
   }
   return { path, box }
@@ -98,7 +114,7 @@ export function loadWorld(): Promise<World> {
     const shapes = new Map<string, Path2D>()
     const boxes = new Map<string, Box>()
     for (const [code, polygons] of Object.entries(data.countries)) {
-      const { path, box } = buildPath(polygons)
+      const { path, box } = buildPath(polygons, true)
       shapes.set(code, path)
       boxes.set(code, box)
     }
